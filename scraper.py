@@ -2,7 +2,6 @@ import requests
 import json
 import os
 from bs4 import BeautifulSoup
-from sender import notify
 
 from log import log_info, log_error
 
@@ -20,22 +19,31 @@ def get_titles(bs):
     articles = []
     for anchor in anchors:
         href = anchor.get('href')
-        if href in found:
+        
+        if 'article' not in href:
             continue
-        else:
-            found.append(href)
         
         if 'marxistleftreview' in href:
             continue
         
-        if 'article' in href:   # href for articles is structured as /article/{article_id}
-            title = anchor.get_text(strip=True)
-            new_article = {
-                'title': title,
-                'href': base_url + href
-            }
-            if new_article not in articles:
-                articles.append(new_article)
+        title = ""
+
+        title = anchor.get_text(strip=True)
+        if title == "":
+            try:
+                title = anchor.find("h2").get_text(strip=True)
+            except:
+                pass
+        
+        for article in articles:
+            if article['href'] == (base_url + href):
+                articles.remove(article)
+        
+        new_article = {
+            'title': title,
+            'href': base_url + href
+        }
+        articles.append(new_article)
     
     log_info('Scraped new articles')
     return articles
@@ -65,34 +73,13 @@ def save_new_articles(articles):
     
     log_info('Saved new articles to articles.json')
 
-@DeprecationWarning
-def new_articles_notification(articles):
-    msg = 'New article(s) on Red Flag! @everyone\n'
-    i = 0
-    for article in articles:
-        # limits notification to 5 articles
-        if i > 4:
-            msg = msg + "[AND MORE!](https://redflag.org.au)"
-            break
-        
-        title = article['title']
-        href = article['href']
-        
-        if title == "":
-            title = href[31:]
-        msg = msg + f'* [\"{title}\"]({href})\n'
-        i = i + 1 
-        
-    log_info('Notifying of new articles')
-    notify(msg)
-
 def new_articles_ntfy(articles):
     ntfy_endpoint = "https://ntfy.sh/Redflag-Updates"
     data = ""
     
     i = 0
-    while i < 5:
-        data = data + f"{i + 1}. {articles[i]['title']},\n"
+    while i < 5 and i < len(articles):
+        data = data + f"🚩 {articles[i]['title']}\n"
         i = i + 1
     
     headers = {
